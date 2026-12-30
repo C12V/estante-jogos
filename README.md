@@ -1,5 +1,7 @@
 # estante-jogos
 
+[![CI](https://github.com/C12V/estante-jogos/actions/workflows/ci.yml/badge.svg)](https://github.com/C12V/estante-jogos/actions/workflows/ci.yml)
+
 Estante digital para organização de backlog de jogos (Steam, Epic e GOG) por ritmo de jogo, estantes exclusivas, sagas, lista de desejos, roleta de escolha e consultor com modo offline local ou Gemini BYOK opcional. Aplicação web modular em português do Brasil, sem CDNs externas, sem etapas de build e com cabeçalhos estritos de segurança em `vercel.json`.
 
 ## Funcionalidades
