@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Estante de Jogos: catálogo de backlog por ritmo de jogo, estantes exclusivas, sagas, roleta de escolha e consultor offline ou Gemini BYOK.">
+  <title>Estante de Jogos — Catálogo de Backlog &amp; Ritmo</title>
+  <link rel="stylesheet" href="css/shelf.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-container">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="4" y="6" width="6" height="20" rx="1" stroke="currentColor" stroke-width="2"/>
+          <rect x="13" y="4" width="6" height="22" rx="1" stroke="currentColor" stroke-width="2"/>
+          <rect x="22" y="9" width="6" height="17" rx="1" stroke="currentColor" stroke-width="2"/>
+          <line x1="2" y1="28" x2="30" y2="28" stroke="currentColor" stroke-width="2.2"/>
+        </svg>
+        <div>
+          <h1>Estante de Jogos</h1>
+          <p class="brand-sub">Catálogo de backlog &amp; ritmo de jogo · Steam, Epic &amp; GOG</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-open-roulette" class="btn btn-ribbon">Roleta do Backlog</button>
+        <button type="button" id="btn-open-advisor" class="btn">Consultor da Estante</button>
+        <button type="button" id="btn-add-game" class="btn btn-primary">Adicionar Jogo</button>
+        <button type="button" id="btn-open-data" class="btn">Backup &amp; Dados</button>
+        <button type="button" id="btn-sound" class="btn">Som: ligado</button>
+        <button type="button" id="btn-theme" class="btn">Pergaminho</button>
+      </div>
+    </header>
+
+    <section class="stats-strip" aria-label="Resumo da coleção">
+      <div class="stat-item"><span class="stat-label">Na estante</span><strong id="stat-total" class="stat-val">0</strong></div>
+      <div class="stat-item"><span class="stat-label">Jogando</span><strong id="stat-playing" class="stat-val">0</strong></div>
+      <div class="stat-item"><span class="stat-label">Zerados</span><strong id="stat-completed" class="stat-val">0</strong></div>
+      <div class="stat-item"><span class="stat-label">Horas pendentes</span><strong id="stat-hours" class="stat-val">0h</strong></div>
+      <div class="stat-item"><span class="stat-label">Fila prioritária</span><strong id="stat-queue" class="stat-val">0</strong></div>
+    </section>
+
+    <section class="controls-bar" aria-label="Visualizações e filtros">
+      <nav class="nav-tabs" role="tablist" aria-label="Modos de exibição">
+        <button type="button" class="nav-tab is-active" data-view="shelf" role="tab" aria-selected="true">Estante</button>
+        <button type="button" class="nav-tab" data-view="custom" role="tab" aria-selected="false">Exclusivas</button>
+        <button type="button" class="nav-tab" data-view="wishlist" role="tab" aria-selected="false">Futuros</button>
+        <button type="button" class="nav-tab" data-view="sagas" role="tab" aria-selected="false">Sagas</button>
+        <button type="button" class="nav-tab" data-view="list" role="tab" aria-selected="false">Lista</button>
+      </nav>
+
+      <div class="filter-row">
+        <input id="search-input" class="search-input" type="search" placeholder="Buscar título, saga ou nota (/)" aria-label="Buscar jogos">
+        <select id="filter-store" aria-label="Filtrar por loja">
+          <option value="all">Todas as lojas</option>
+          <option value="steam">Steam</option>
+          <option value="epic">Epic</option>
+          <option value="gog">GOG</option>
+        </select>
+        <select id="filter-status" aria-label="Filtrar por status">
+          <option value="all">Todos os status</option>
+          <option value="playing">Jogando</option>
+          <option value="backlog">Na Estante</option>
+          <option value="paused">Pausado</option>
+          <option value="completed">Zerado</option>
+          <option value="dropped">Engavetado</option>
+        </select>
+        <select id="filter-linux" aria-label="Filtrar por compatibilidade Linux">
+          <option value="all">Linux: todos</option>
+          <option value="native">Apenas nativos</option>
+          <option value="platinum">Nativo ou Platinum</option>
+        </select>
+        <label class="check-chip"><input type="checkbox" id="chk-queue"><span>Só fila</span></label>
+        <button type="button" id="btn-clear-filters" class="btn btn-sm">Limpar</button>
+      </div>
+    </section>
+
+    <div id="spine-inspector" class="inspector-bar" aria-live="polite">
+      Passe o cursor sobre uma lombada para inspecionar detalhes ou clique para abrir o Manual do Jogador.
+    </div>
+
+    <main id="view-container"></main>
+  </div>
+
+  <footer class="app-footer">
+    <span>Estante de Jogos — execução local offline, catálogo demonstrativo público.</span>
+    <span>Atalhos: / Buscar · R Roleta · Setas no Manual</span>
+  </footer>
+
+  <dialog id="dialog-booklet" class="modal modal-wide" aria-labelledby="booklet-title">
+    <div class="booklet-layout">
+      <div id="booklet-cover" class="booklet-cover-box"></div>
+      <div class="booklet-body">
+        <div>
+          <h2 id="booklet-title" class="booklet-title">Título</h2>
+          <p id="booklet-subtitle" class="booklet-sub"></p>
+        </div>
+
+        <div class="booklet-chips">
+          <span id="booklet-store" class="store-chip">Steam</span>
+          <span id="booklet-year" class="store-chip">2020</span>
+          <span id="booklet-linux" class="store-chip">Proton Platinum</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="booklet-status">Status</label>
+            <select id="booklet-status">
+              <option value="playing">Jogando</option>
+              <option value="backlog">Na Estante</option>
+              <option value="paused">Pausado</option>
+              <option value="completed">Zerado</option>
+              <option value="dropped">Engavetado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="booklet-category">Prateleira (ritmo)</label>
+            <select id="booklet-category"></select>
+          </div>
+          <div class="field">
+            <label for="booklet-hours">Horas estimadas</label>
+            <input id="booklet-hours" type="number" min="0" max="2000" step="1">
+          </div>
+          <div class="field">
+            <label for="booklet-saga">Saga</label>
+            <input id="booklet-saga" type="text" maxlength="60" placeholder="Opcional">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Avaliação</label>
+          <div id="booklet-rating" class="rating-row"></div>
+        </div>
+
+        <label class="check-chip"><input type="checkbox" id="booklet-queue"><span>Marcar na fila prioritária</span></label>
+
+        <div class="field">
+          <label>Estantes exclusivas</label>
+          <div id="booklet-shelves" class="shelves-check-grid"></div>
+        </div>
+
+        <div class="field">
+          <label for="booklet-notes">Anotações pessoais</label>
+          <textarea id="booklet-notes" rows="3" maxlength="600" placeholder="Onde parei, build atual ou impressões..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="booklet-footer">
+      <div class="booklet-nav">
+        <button type="button" id="booklet-prev" class="btn btn-sm">Anterior</button>
+        <span id="booklet-index" class="nav-index">1 / 1</span>
+        <button type="button" id="booklet-next" class="btn btn-sm">Próximo</button>
+      </div>
+      <div class="booklet-nav">
+        <button type="button" id="booklet-delete" class="btn btn-sm btn-danger-ghost">Remover jogo</button>
+        <button type="button" id="close-booklet" class="btn btn-primary btn-sm">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-add-game" class="modal" aria-labelledby="add-game-heading">
+    <div class="modal-head">
+      <h2 id="add-game-heading">Adicionar Jogo</h2>
+    </div>
+    <form id="form-add-game" class="modal-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="add-title">Título *</label>
+          <input id="add-title" type="text" required maxlength="90">
+        </div>
+        <div class="field">
+          <label for="add-subtitle">Subtítulo</label>
+          <input id="add-subtitle" type="text" maxlength="80">
+        </div>
+        <div class="field">
+          <label for="add-store">Loja</label>
+          <select id="add-store">
+            <option value="steam">Steam</option>
+            <option value="epic">Epic</option>
+            <option value="gog">GOG</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="add-category">Ritmo</label>
+          <select id="add-category"></select>
+        </div>
+        <div class="field">
+          <label for="add-status">Status</label>
+          <select id="add-status">
+            <option value="backlog">Na Estante</option>
+            <option value="playing">Jogando</option>
+            <option value="paused">Pausado</option>
+            <option value="completed">Zerado</option>
+            <option value="dropped">Engavetado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="add-linux">Linux / Proton</label>
+          <select id="add-linux">
+            <option value="native">Nativo</option>
+            <option value="platinum" selected>Proton Platinum</option>
+            <option value="gold">Proton Gold</option>
+            <option value="silver">Proton Silver</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="add-hours">Horas</label>
+          <input id="add-hours" type="number" min="0" max="2000" value="12">
+        </div>
+        <div class="field">
+          <label for="add-year">Ano</label>
+          <input id="add-year" type="number" min="1970" max="2035" value="2024">
+        </div>
+        <div class="field">
+          <label for="add-saga">Saga</label>
+          <input id="add-saga" type="text" maxlength="60">
+        </div>
+        <div class="field">
+          <label for="add-appid">Steam App ID (opcional)</label>
+          <input id="add-appid" type="text" maxlength="12" placeholder="Ex.: 620">
+        </div>
+      </div>
+      <div class="field">
+        <label for="add-notes">Notas</label>
+        <textarea id="add-notes" rows="2" maxlength="600"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancel-add-game" class="btn">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar na Estante</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-shelf" class="modal" aria-labelledby="shelf-modal-heading">
+    <div class="modal-head">
+      <h2 id="shelf-modal-heading">Nova Estante Exclusiva</h2>
+    </div>
+    <form id="form-shelf" class="modal-form">
+      <div class="field">
+        <label for="input-shelf-name">Nome *</label>
+        <input id="input-shelf-name" type="text" required maxlength="50" placeholder="Ex.: Favoritos de Outono">
+      </div>
+      <div class="field">
+        <label for="input-shelf-desc">Descrição</label>
+        <input id="input-shelf-desc" type="text" maxlength="160">
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancel-shelf" class="btn">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Criar estante</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-wish" class="modal" aria-labelledby="wish-modal-heading">
+    <div class="modal-head">
+      <h2 id="wish-modal-heading">Adicionar Jogo Futuro</h2>
+    </div>
+    <form id="form-wish" class="modal-form">
+      <div class="field">
+        <label for="input-wish-title">Título *</label>
+        <input id="input-wish-title" type="text" required maxlength="90">
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="input-wish-store">Loja</label>
+          <select id="input-wish-store">
+            <option value="steam">Steam</option>
+            <option value="epic">Epic</option>
+            <option value="gog">GOG</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="input-wish-category">Ritmo</label>
+          <select id="input-wish-category"></select>
+        </div>
+        <div class="field">
+          <label for="input-wish-window">Previsão</label>
+          <input id="input-wish-window" type="text" maxlength="40" placeholder="A definir">
+        </div>
+        <div class="field">
+          <label for="input-wish-saga">Saga</label>
+          <input id="input-wish-saga" type="text" maxlength="60">
+        </div>
+      </div>
+      <div class="field">
+        <label for="input-wish-notes">Observações</label>
+        <textarea id="input-wish-notes" rows="2" maxlength="300"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancel-wish" class="btn">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-roulette" class="modal modal-wide" aria-labelledby="roulette-heading">
+    <div class="modal-head">
+      <h2 id="roulette-heading">Roleta do Backlog</h2>
+      <button type="button" id="close-roulette" class="btn btn-sm">Fechar</button>
+    </div>
+
+    <div class="roulette-filters">
+      <div class="field">
+        <label for="roulette-cat">Ritmo</label>
+        <select id="roulette-cat"></select>
+      </div>
+      <div class="field">
+        <label for="roulette-store">Loja</label>
+        <select id="roulette-store">
+          <option value="all">Todas</option>
+          <option value="steam">Steam</option>
+          <option value="epic">Epic</option>
+          <option value="gog">GOG</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="roulette-status">Status</label>
+        <select id="roulette-status">
+          <option value="all">Pendentes (backlog/pausado/jogando)</option>
+          <option value="backlog">Só Na Estante</option>
+          <option value="paused">Só Pausados</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="roulette-linux">Linux</label>
+        <select id="roulette-linux">
+          <option value="all">Todos</option>
+          <option value="native">Apenas nativos</option>
+          <option value="platinum">Nativo ou Platinum</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="roulette-max-hours">Máx. horas (0 = sem limite)</label>
+        <input id="roulette-max-hours" type="number" min="0" max="500" value="0">
+      </div>
+      <div class="field">
+        <label>Prioridade</label>
+        <label class="check-chip"><input type="checkbox" id="roulette-queue"><span>Só fila prioritária</span></label>
+      </div>
+    </div>
+
+    <div class="roulette-meta-bar">
+      <span id="roulette-count" class="nav-index">0 candidatos elegíveis</span>
+      <button type="button" id="btn-spin" class="btn btn-ribbon">Girar Roleta</button>
+    </div>
+
+    <div id="roulette-stage" class="roulette-stage"></div>
+
+    <div id="roulette-winner-actions" class="modal-actions" hidden>
+      <button type="button" id="roulette-open" class="btn">Abrir Manual</button>
+      <button type="button" id="roulette-play" class="btn btn-primary">Marcar como Jogando</button>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-advisor" class="modal modal-wide" aria-labelledby="advisor-heading">
+    <div class="modal-head">
+      <h2 id="advisor-heading">Consultor da Estante</h2>
+      <button type="button" id="close-advisor" class="btn btn-sm">Fechar</button>
+    </div>
+
+    <div class="modal-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="advisor-mode">Motor</label>
+          <select id="advisor-mode">
+            <option value="local">Local Offline (sem chave)</option>
+            <option value="gemini">Gemini (BYOK opcional)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="advisor-mood">Clima de hoje</label>
+          <select id="advisor-mood">
+            <option value="relaxar">Relaxar sem pressão</option>
+            <option value="adrenalina">Adrenalina e reflexos</option>
+            <option value="imersao">Imersão em história</option>
+            <option value="pensar">Estratégia e desafio mental</option>
+            <option value="curto">Algo rápido e direto</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="advisor-time">Tempo disponível</label>
+          <select id="advisor-time">
+            <option value="30m">Até 30 minutos</option>
+            <option value="2h" selected>1 a 2 horas</option>
+            <option value="fim-de-semana">Fim de semana livre</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="advisor-note">Observação opcional</label>
+          <input id="advisor-note" type="text" maxlength="200" placeholder="Ex.: quero algo com combate tático">
+        </div>
+      </div>
+
+      <div id="advisor-gemini-box" class="gemini-box" hidden>
+        <p class="muted-note">
+          Informe sua própria chave obtida em Google AI Studio. Ela é enviada apenas no cabeçalho x-goog-api-key direto do navegador para generativelanguage.googleapis.com.
+        </p>
+        <div class="form-grid">
+          <div class="field">
+            <label for="advisor-key">Chave Gemini (BYOK)</label>
+            <input id="advisor-key" type="password" autocomplete="off" placeholder="Cole sua chave aqui">
+          </div>
+          <div class="field">
+            <label for="advisor-model">Modelo</label>
+            <select id="advisor-model">
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            </select>
+          </div>
+        </div>
+        <div class="roulette-meta-bar">
+          <label class="check-chip"><input type="checkbox" id="advisor-scope-session" checked><span>Lembrar apenas nesta sessão (sessionStorage)</span></label>
+          <button type="button" id="btn-clear-key" class="btn btn-sm btn-danger-ghost">Apagar chave</button>
+        </div>
+        <span id="advisor-key-status" class="nav-index"></span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-run-advisor" class="btn btn-primary">Sugerir próximos jogos</button>
+      </div>
+    </div>
+
+    <div id="advisor-output" class="advisor-output"></div>
+  </dialog>
+
+  <dialog id="dialog-data" class="modal modal-wide" aria-labelledby="data-heading">
+    <div class="modal-head">
+      <h2 id="data-heading">Backup, Privacidade &amp; Dados</h2>
+      <button type="button" id="close-data" class="btn btn-sm">Fechar</button>
+    </div>
+
+    <div class="data-grid">
+      <div class="data-card">
+        <h3>Exportar &amp; Importar JSON</h3>
+        <p>Backup completo da estante, estantes exclusivas e lista de desejos (limite de 512 KB na importação).</p>
+        <div class="wish-actions">
+          <button type="button" id="btn-export-json" class="btn btn-primary btn-sm">Exportar JSON</button>
+          <button type="button" id="btn-import-json" class="btn btn-sm">Importar JSON</button>
+          <input type="file" id="file-import-json" accept="application/json,.json" hidden>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <h3>Planilha CSV</h3>
+        <p>Exportação compatível com LibreOffice e Excel com neutralização de fórmulas.</p>
+        <div class="wish-actions">
+          <button type="button" id="btn-export-csv" class="btn btn-sm">Exportar CSV</button>
+        </div>
+      </div>
+
+      <div class="data-card">
+        <h3>Capas Externas (opcional)</h3>
+        <p>Por padrão as capas são geradas em SVG editorial offline. Ative se desejar carregar capas oficiais via Steam CDN.</p>
+        <label class="check-chip"><input type="checkbox" id="chk-ext-covers"><span>Carregar capas externas HTTPS</span></label>
+      </div>
+
+      <div class="data-card">
+        <h3>Reiniciar Biblioteca</h3>
+        <p>Comece uma estante vazia para montar a sua coleção ou restaure os 26 títulos demonstrativos.</p>
+        <div class="wish-actions">
+          <button type="button" id="btn-start-fresh" class="btn btn-sm btn-danger-ghost">Começar do Zero</button>
+          <button type="button" id="btn-restore-demo" class="btn btn-sm">Restaurar Demo</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/catalog-demo.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio-fx.js"></script>
+  <script src="js/covers.js"></script>
+  <script src="js/shelf-render.js"></script>
+  <script src="js/roulette.js"></script>
+  <script src="js/advisor.js"></script>
+  <script src="js/modal.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
